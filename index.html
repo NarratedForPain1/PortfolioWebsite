@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Archery Portfolio</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+    import { OrbitControls } from "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+    // --- Scene, Camera, Renderer ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x20252f);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 2, 10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // --- Lighting ---
+    const light = new THREE.DirectionalLight(0xffffff, 1);
+    light.position.set(5, 10, 7);
+    scene.add(light);
+
+    // --- Ground ---
+    const groundGeo = new THREE.PlaneGeometry(50, 50);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x444444 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // --- Targets (each linked to a portfolio page) ---
+    const targetLinks = [
+      { url: "about.html", position: [-5, 2, -20], color: 0xff4444 },
+      { url: "projects.html", position: [0, 2, -20], color: 0x44ff44 },
+      { url: "contact.html", position: [5, 2, -20], color: 0x4444ff }
+    ];
+
+    const targets = [];
+    const targetGeo = new THREE.CylinderGeometry(1, 1, 0.3, 32);
+
+    targetLinks.forEach(link => {
+      const mat = new THREE.MeshStandardMaterial({ color: link.color });
+      const target = new THREE.Mesh(targetGeo, mat);
+      target.position.set(...link.position);
+      scene.add(target);
+      target.userData.url = link.url;
+      targets.push(target);
+    });
+
+    // --- Arrows ---
+    const arrowGeo = new THREE.CylinderGeometry(0.05, 0.05, 2, 12);
+    const arrowMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
+
+    let arrows = [];
+
+    function shootArrow() {
+      const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+      arrow.rotation.x = Math.PI / 2;
+      arrow.position.copy(camera.position);
+      scene.add(arrow);
+      arrows.push({ mesh: arrow, velocity: new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(0.5) });
+    }
+
+    window.addEventListener("click", shootArrow);
+
+    // --- Raycaster for arrow collision ---
+    const raycaster = new THREE.Raycaster();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      arrows.forEach((arrowObj, i) => {
+        arrowObj.mesh.position.add(arrowObj.velocity);
+
+        // Collision detection
+        raycaster.set(arrowObj.mesh.position, arrowObj.velocity.clone().normalize());
+        const intersects = raycaster.intersectObjects(targets);
+        if (intersects.length > 0) {
+          window.location.href = intersects[0].object.userData.url;
+        }
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
